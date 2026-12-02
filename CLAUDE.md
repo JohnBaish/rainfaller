@@ -50,6 +50,22 @@ Rainfaller-specific points:
 
 ## Log
 
+### December 2nd 2026: a refused gauge is asked again; live (straight to `main`, at John's word; Claude Code)
+
+**John:** HP14 showed "Couldn't get this gauge's readings" for seven of eight gauges. **Found:** the Environment Agency
+is turning requests away in spells ("503 Service Temporarily Unavailable", in half a second), about one in five between
+spells and nearly all during one, whatever the size of the request and however they're spaced (12 at once did better
+than 12 two seconds apart, so it isn't a limit on one address). It also stores a refusal and hands it out again for
+some seconds, and a refusal carries no CORS header, so a browser sees a network failure. **Fix:** `withRetries()` in
+`src/lib/load.ts`: a refused gauge (a 5xx, 429 or network failure, not a 404) is asked again after 1, 2, 4 and 6 seconds
+(five tries) within the existing 20 seconds (30 by station), each try with a different `_limit` (2000, 2001…) so it
+isn't handed the stored refusal; the start time is unchanged. **Verified:** checks 31 (four new: which failures, three
+refusals then an answer, giving up after five, not past the time allowed), lint, build; the built page against the real
+EA for HP14 during a bad spell: every gauge refused at first, six got through on the fifth try, two still missing (refused
+on every try), where before about 11 of 12 would have failed; every try's first two refused on purpose: the rest came
+through; every try refused: "Couldn't reach the Environment Agency" after 14 seconds as before; 390px and 844×390 with
+touch, no sideways scroll, no errors. Not checked: a real phone.
+
 ### November 27th 2026: a Home Screen icon, short name and manifest; live (`main`; Claude Code)
 
 A Home Screen icon (`public/apple-touch-icon.png`, drawn from the favicon, John's choice, made in clockwheel's `design/home-icons/`), the short name and a web app manifest (start "/"), so "Add to Home Screen" on an iPhone offers the short name and opens the front page (house style §7; tried first on Trainchecker). Checks and build clean. Not checked: a real iPhone.

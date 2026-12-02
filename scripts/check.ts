@@ -9,6 +9,7 @@ import { state, summary } from '../src/lib/summary.ts'
 import { ukInstant } from '../src/lib/ukTime.ts'
 import { stripData, stripTop } from '../src/lib/strip.ts'
 import { stripSentence } from '../src/lib/compare.ts'
+import { TRIES, withRetries, worthRetry } from '../src/lib/load.ts'
 
 let failed = 0
 let passed = 0
@@ -273,6 +274,58 @@ check('strip: one scale, at least 1 mm', () => {
 
 check('strip share sentence', () => {
   eq(stripSentence('RG4', 8, at('2026-11-18', 21)), 'Rain in each 15 minutes on Wednesday November 18th at the eight gauges nearest RG4, from Rainfaller.')
+})
+
+async function checkAsync(name: string, fn: () => Promise<void>) {
+  try {
+    await fn()
+    passed++
+  } catch (e) {
+    failed++
+    console.log(`FAIL ${name}: ${(e as Error).message}`)
+  }
+}
+
+/** Runs withRetries with answers given in turn (an Error is thrown), a pretend clock and waits. */
+async function tryWith(answers: (string | Error)[], ms = 20_000, takes = 500) {
+  let clock = 0
+  const asked: number[] = []
+  const result = await withRetries(
+    async (a) => {
+      asked.push(a)
+      clock += takes
+      const x = answers[a]
+      if (x instanceof Error) throw x
+      return x
+    },
+    ms,
+    undefined,
+    async (w) => void (clock += w),
+    () => clock,
+  ).catch((e: Error) => `gave up: ${e.message}`)
+  return { result, asked }
+}
+
+await checkAsync('retry: which failures are asked again', async () => {
+  eq([new TypeError('Failed to fetch'), new Error('503 from x'), new Error('429 from x'), new Error('404 from x'), new Error('The operation was aborted')].map(worthRetry), [true, true, true, false, false])
+})
+
+await checkAsync('retry: refused twice, then answered, each time a different question', async () => {
+  eq(await tryWith([new Error('503 from ea'), new TypeError('Failed to fetch'), 'ok']), { result: 'ok', asked: [0, 1, 2] })
+})
+
+await checkAsync('retry: gives up after five tries, waits 1, 2, 4 and 6 seconds', async () => {
+  const no = new Error('503 from ea')
+  eq(TRIES, 5)
+  // Quick refusals (half a second each): 2.5 + 13 seconds of waiting, inside the 20 allowed.
+  eq(await tryWith([no, no, no, no, no, 'never'], 20_000, 500), { result: 'gave up: 503 from ea', asked: [0, 1, 2, 3, 4] })
+})
+
+await checkAsync('retry: not for a missing page, nor past the time allowed', async () => {
+  eq(await tryWith([new Error('404 from ea'), 'ok']), { result: 'gave up: 404 from ea', asked: [0] })
+  // Slow refusals: 8 seconds each leaves too little of the 20 for a third try (8 + 1 + 8 + 2 + 2).
+  const slow = new Error('503 from ea')
+  eq((await tryWith([slow, slow, 'ok'], 20_000, 8_000)).asked, [0, 1])
 })
 
 console.log(`${passed} passed, ${failed} failed`)
