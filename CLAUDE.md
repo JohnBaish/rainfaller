@@ -64,7 +64,7 @@ refusals then an answer, giving up after five, not past the time allowed), lint,
 EA for HP14 during a bad spell: every gauge refused at first, six got through on the fifth try, two still missing (refused
 on every try), where before about 11 of 12 would have failed; every try's first two refused on purpose: the rest came
 through; every try refused: "Couldn't reach the Environment Agency" after 14 seconds as before; 390px and 844×390 with
-touch, no sideways scroll, no errors. Not checked: a real phone.
+touch, no sideways scroll, no errors. Not checked: a real phone. Checked live (the new code is being served); this session's branch deleted with the "Delete merged branches" job (trial run 46912471672, then 46912560600); only `main` left.
 
 ### November 27th 2026: a Home Screen icon, short name and manifest; live (`main`; Claude Code)
 
