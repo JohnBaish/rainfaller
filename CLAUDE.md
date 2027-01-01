@@ -50,6 +50,18 @@ Rainfaller-specific points:
 
 ## Log
 
+### January 1st 2027: Refresh in the comparison (straight to `main`, at John's word; Claude Code)
+
+**John** asked for a Refresh for the comparison (his phone showed "No readings" for five of BS1's eight gauges). **What:** a
+Refresh button beside Copy/Share chart, asking both places again, with "Readings to … Checked at …" above it. Unlike the
+page's own Refresh, what's shown stays until each new answer arrives (`startAsking()` and `answered()` in
+`src/lib/nearby.ts`), so the page doesn't jump on a phone and a refused gauge keeps the readings it had; after midnight it
+starts from nothing. New wording, a draft for John: "Some gauges couldn't be reached just now, so their earlier readings are
+still shown." **Also fixed:** pressing Compare again with the same postcode left the section stuck on "Getting the
+readings…"; it now refreshes. The top Refresh is unchanged. **Verified:** checks 32 (one new), lint, build; the built page
+with real EA readings for RG4 and BS1 during a bad spell, and with requests refused on purpose, at 1200px, 390px (dark) and
+844×390 with touch: readings kept, missing gauges filled in, no errors, no sideways scroll. Not checked: a real phone.
+
 ### December 2nd 2026: a refused gauge is asked again; live (straight to `main`, at John's word; Claude Code)
 
 **John:** HP14 showed "Couldn't get this gauge's readings" for seven of eight gauges. **Found:** the Environment Agency

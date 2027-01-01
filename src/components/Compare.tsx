@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { chartScale, compareSummary, longDate, shareSentence, type CmpPlace } from '../lib/compare.ts'
 import { clock, oneDecimal } from '../lib/format.ts'
 import { loadLists, readings } from '../lib/load.ts'
-import { ASKED, cmpRows, newestOf, pickShown, type Row } from '../lib/nearby.ts'
+import { answered, ASKED, cmpRows, newestOf, pickShown, startAsking, type Row } from '../lib/nearby.ts'
 import { nearest, outwardCode } from '../lib/place.ts'
 import { askSeconds, askSince, figures } from '../lib/rain.ts'
 import { compareImage, deliver } from '../lib/shareImage.ts'
@@ -13,49 +13,53 @@ import { ShareButton } from './ShareButton.tsx'
 // (HOUSE-STYLE §17). The second place is in the address ("#RG4/PE38") so a shared link opens both, but it isn't kept
 // anywhere else, and it isn't added to recent places.
 
-type Other = { code: string; place: string | null; rows: Row[]; askedAt: number }
+type Other = { code: string; place: string | null; rows: Row[]; askedAt: number; checked: number | null }
 
 /** The second place's nearest gauges, all asked at once; `update` is called as each answer arrives, so the chart fills in
- *  gauge by gauge rather than waiting for the slowest (some Environment Agency answers take up to 20 seconds). */
-async function fetchPlace(code: string, refresh: boolean, update: (o: Other) => void): Promise<void> {
+ *  gauge by gauge rather than waiting for the slowest (some Environment Agency answers take up to 20 seconds). `before` is
+ *  what's already shown for it, kept until each new answer arrives (this section's own Refresh). */
+async function fetchPlace(code: string, refresh: boolean, before: Other | null, update: (o: Other) => void): Promise<void> {
   const { gauges, outcodes } = await loadLists()
   const o = outcodes.outcodes[code]
   if (!o) throw new Error('not England')
   const now = new Date()
   const since = askSince(now, askSeconds(now, refresh))
   const near = nearest({ e: o[0], n: o[1] }, gauges.gauges, (g) => g, ASKED)
-  let rows: Row[] = near.map((x) => ({ gauge: x.item, miles: x.miles, dir: x.dir, status: 'loading' }))
-  const send = () => update({ code, place: o[2], rows, askedAt: now.getTime() })
+  let rows = startAsking(before?.rows ?? near.map((x): Row => ({ gauge: x.item, miles: x.miles, dir: x.dir, status: 'loading' })), !!before, before?.askedAt ?? 0, now)
+  const send = (checked: number | null = null) => update({ code, place: o[2], rows, askedAt: now.getTime(), checked })
   send()
   await Promise.all(near.map(async (x) => {
-    let patch: Partial<Row>
+    let got: Pick<Row, 'fig'> | null = null
     try {
-      patch = { status: 'done', fig: figures(await readings(x.item, since), now) }
-    } catch {
-      patch = { status: 'failed' }
-    }
-    rows = rows.map((r) => (r.gauge.id === x.item.id ? { ...r, ...patch } : r))
+      got = { fig: figures(await readings(x.item, since), now) }
+    } catch { /* given up on: no answer */ }
+    rows = rows.map((r) => (r.gauge.id === x.item.id ? answered(r, got) : r))
     send()
   }))
+  send(Date.now())
 }
 
-type Props = { code: string; place: string | null; first: CmpPlace['rows'] | null; firstNewest: number; checked: number | null; refreshes: number; initial: string | null; credit: string }
+type Props = { code: string; place: string | null; first: CmpPlace['rows'] | null; firstNewest: number; firstAsking: boolean; firstKept: boolean; checked: number | null; refreshes: { n: number; keep: boolean }; onRefresh: () => void; initial: string | null; credit: string }
 
-export function Compare({ code, place, first, firstNewest, checked, refreshes, initial, credit }: Props) {
+export function Compare({ code, place, first, firstNewest, firstAsking, firstKept, checked, refreshes, onRefresh, initial, credit }: Props) {
   const [typed, setTyped] = useState(initial ?? '')
   const [other, setOther] = useState<string | null>(initial && initial !== code ? initial : null)
   const [data, setData] = useState<Other | null>(null)
   const [error, setError] = useState<string | null>(null)
   const round = useRef(0)
 
-  // Ask for the second place when it's chosen, and again whenever this place's Refresh is pressed.
+  const shownNow = useRef<Other | null>(null)
+  useEffect(() => { shownNow.current = data }, [data])
+
+  // Ask for the second place when it's chosen, and again whenever either Refresh is pressed.
   const lastRefresh = useRef(refreshes)
   useEffect(() => {
     if (!other) return
     const refresh = refreshes !== lastRefresh.current
     lastRefresh.current = refreshes
     const mine = ++round.current
-    fetchPlace(other, refresh, (d) => { if (round.current === mine) { setData(d); setError(null) } })
+    const before = refresh && refreshes.keep && shownNow.current?.code === other ? shownNow.current : null
+    fetchPlace(other, refresh, before, (d) => { if (round.current === mine) { setData(d); setError(null) } })
       .catch((e: Error) => {
         if (round.current !== mine) return
         setData(null)
@@ -70,6 +74,11 @@ export function Compare({ code, place, first, firstNewest, checked, refreshes, i
     const c = outwardCode(typed)
     if (!c) return setError("That doesn't look like a postcode. Try one like RG1 or RG1 8FR.")
     if (c === code) return setError(`That's ${code}, the place already shown. Try another postcode.`)
+    // The same postcode again: ask afresh, unless it's still being asked.
+    if (c === other) {
+      if (error || (ready && !asking)) onRefresh()
+      return setError(null)
+    }
     setError(null)
     setData(null)
     setOther(c)
@@ -84,12 +93,17 @@ export function Compare({ code, place, first, firstNewest, checked, refreshes, i
     history.replaceState(null, '', `#${code}`)
   }
 
-  const second: CmpPlace | null = data ? { code: data.code, place: data.place, rows: cmpRows(pickShown(data.rows, data.askedAt)) } : null
+  const secondShown = data ? pickShown(data.rows, data.askedAt) : []
+  const second: CmpPlace | null = data ? { code: data.code, place: data.place, rows: cmpRows(secondShown) } : null
   const a: CmpPlace | null = first ? { code, place, rows: first } : null
   const shownBoth = a && second && second.code === other
   const loading = !!shownBoth && [...a!.rows, ...second!.rows].some((r) => r.loading)
   const ready = !!shownBoth && !loading
-  const newest = Math.max(firstNewest, data ? newestOf(pickShown(data.rows, data.askedAt)) : 0)
+  const newest = Math.max(firstNewest, newestOf(secondShown))
+  // This section's Refresh: the figures stay while the gauges are asked again.
+  const asking = firstAsking || secondShown.some((r) => r.asking)
+  const kept = !asking && (firstKept || secondShown.some((r) => r.kept))
+  const bothChecked = checked && data?.checked ? Math.max(checked, data.checked) : null
   const when = checked && newest ? `${longDate(newest)}, readings to ${clock(newest)}` : ''
   const summary = ready ? compareSummary(a!, second!) : []
   const { max, ticks } = chartScale(Math.max(0, ...(shownBoth ? [...a!.rows, ...second!.rows] : []).map((r) => r.today ?? 0)))
@@ -138,7 +152,7 @@ export function Compare({ code, place, first, firstNewest, checked, refreshes, i
                     <div className="cmp-row" key={`${r.name}-${i}`} title={`${r.name}: ${v === null ? 'no readings today' : `${oneDecimal(v)} mm so far today`}${r.hour === null ? '' : `, ${oneDecimal(r.hour)} mm in the last hour`}`}>
                       <span className="nm">{r.name}</span>
                       <span className="trk">{v !== null && v > 0 && <span className={`br br${pi}${r.late ? ' late' : ''}`} style={{ width: `${Math.max(0.6, (Math.min(v, max) / max) * 100)}%` }} />}</span>
-                      <span className={`v${r.late || v === null ? ' muted' : ''}`}>{r.loading ? '…' : v === null ? (r.failed ? 'No readings' : '–') : `${oneDecimal(v)} mm`}</span>
+                      <span className={`v${r.late || v === null ? ' muted' : ''}`}>{r.loading || (r.failed && r.asking) ? '…' : v === null ? (r.failed ? 'No readings' : '–') : `${oneDecimal(v)} mm`}</span>
                       <span className="v muted">{r.loading ? '' : r.hour === null ? '–' : `${oneDecimal(r.hour)} mm`}</span>
                     </div>
                   )
@@ -152,7 +166,18 @@ export function Compare({ code, place, first, firstNewest, checked, refreshes, i
             </div>
           </figure>
           {ready && (a!.rows.some((r) => r.late) || second!.rows.some((r) => r.late)) ? <p className="note">A grey bar is a gauge running late: its total is to its latest reading.</p> : null}
-          <div className="share-row" data-noprint><ShareButton what="chart" make={share} disabled={!ready} /></div>
+          {(ready || asking) && <p className="note" aria-live="polite">{asking || !bothChecked ? 'Getting the latest readings…' : newest ? `Readings to ${clock(newest)}. Checked at ${clock(bothChecked)}.` : "Couldn't reach the Environment Agency. Press Refresh to try again."}</p>}
+          <div className="share-row cmp-buttons" data-noprint>
+            <button type="button" className="share-btn" onClick={onRefresh} disabled={!ready || asking}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 11a8 8 0 1 0-2.3 6.3" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              Refresh
+            </button>
+            <ShareButton what="chart" make={share} disabled={!ready || asking} />
+          </div>
+          {ready && kept && <p className="note">Some gauges couldn't be reached just now, so their earlier readings are still shown.</p>}
         </>
       )}
     </section>

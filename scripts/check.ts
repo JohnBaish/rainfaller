@@ -3,6 +3,7 @@
 
 import { chartScale, compareSummary, longDate, shareSentence, type CmpRow } from '../src/lib/compare.ts'
 import { clock, miles, mm, oneDecimal } from '../src/lib/format.ts'
+import { answered, cmpRows, startAsking, type Row } from '../src/lib/nearby.ts'
 import { outwardCode } from '../src/lib/place.ts'
 import { askSeconds, askSince, figures, MIN_DAYS } from '../src/lib/rain.ts'
 import { state, summary } from '../src/lib/summary.ts'
@@ -326,6 +327,22 @@ await checkAsync('retry: not for a missing page, nor past the time allowed', asy
   // Slow refusals: 8 seconds each leaves too little of the 20 for a third try (8 + 1 + 8 + 2 + 2).
   const slow = new Error('503 from ea')
   eq((await tryWith([slow, slow, 'ok'], 20_000, 8_000)).asked, [0, 1])
+})
+
+check('comparison refresh: what is shown stays while asking, and a refused gauge keeps its readings', () => {
+  const at = Date.parse('2026-12-31T10:16:00Z')
+  const g = { id: 'a', live: 'a', name: 'A', line: '', e: 0, n: 0 }
+  const fig = { latest: at, today: 2, hour: 1 } as Row['fig']
+  const rows: Row[] = [{ gauge: g, miles: 1, dir: 'N', status: 'done', fig }, { gauge: g, miles: 2, dir: 'N', status: 'failed' }]
+  const going = startAsking(rows, true, at, new Date(at + 60_000))
+  eq(going.map((r) => [r.status, r.asking, r.fig?.today]), [['done', true, 2], ['failed', true, undefined]])
+  eq(cmpRows(going).map((r) => [r.loading, r.asking]), [[false, true], [false, true]])
+  eq(going.map((r) => answered(r, null)).map((r) => [r.status, r.asking, !!r.kept]), [['done', false, true], ['failed', false, false]])
+  const got = answered(going[1], { fig })
+  eq([got.status, got.asking, got.kept, got.fig?.today], ['done', false, false, 2])
+  // The page's own Refresh, and any Refresh after midnight, start from nothing.
+  eq(startAsking(rows, false, at, new Date(at)).map((r) => [r.status, r.fig]), [['loading', undefined], ['loading', undefined]])
+  eq(startAsking(rows, true, at, new Date(at + 14 * 3_600_000)).map((r) => r.status), ['loading', 'loading'])
 })
 
 console.log(`${passed} passed, ${failed} failed`)

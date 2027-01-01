@@ -157,6 +157,9 @@ not be.
   A fresh answer takes 2 to 13 seconds (tested), so a gauge is given up after 20
   seconds (3.2): "Couldn't get this gauge's readings." If every gauge fails, the top
   line says "Couldn't reach the Environment Agency. Press Refresh to try again." (3.1)
+- The comparison has its own **Refresh** (John, January 1st 2027). It asks both places
+  again and keeps what's shown until each new answer arrives, so a gauge that can't be
+  reached keeps its earlier readings from that day.
 
 ## 6. Where the figures come from
 

@@ -357,6 +357,7 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-
   .cmp-row { grid-template-columns: minmax(0, 92px) minmax(0, 1fr) 58px 50px; gap: 6px; font-size: 12.5px; }
   .cmp-head span:last-child { white-space: normal; line-height: 1.2; }
 }
+.cmp-buttons { gap: var(--space-3); align-items: flex-start; flex-wrap: wrap; }
 @media print { .cmp-form { display: none !important; } }
 /* The small chart of today's 15-minute readings under each gauge (src/components/RainStrip.tsx). */
 .rf-strip { margin-top: 10px; max-width: 300px; }

@@ -6,7 +6,7 @@ import { askSeconds, askSince, figures } from '../lib/rain.ts'
 import { remember } from '../lib/recent.ts'
 import { state, summary } from '../lib/summary.ts'
 import { numberWord as n } from '../lib/words.ts'
-import { cmpRows, LATE, newestOf, pickShown, SHOWN, ASKED, type Row } from '../lib/nearby.ts'
+import { answered, cmpRows, LATE, newestOf, pickShown, SHOWN, ASKED, startAsking, type Row } from '../lib/nearby.ts'
 import { Compare } from './Compare.tsx'
 import { ShareButton } from './ShareButton.tsx'
 import { deliver, stripImage } from '../lib/shareImage.ts'
@@ -25,26 +25,28 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
   const [problem, setProblem] = useState<string | null>(null)
   const [checked, setChecked] = useState<number | null>(null)
   const [askedAt, setAskedAt] = useState(0)
-  const [refreshes, setRefreshes] = useState(0)
+  const [refreshes, setRefreshes] = useState({ n: 0, keep: false })
   const round = useRef(0)
 
-  const ask = useCallback((list: Row[], refresh = false) => {
+  // `before` is when the rows were last asked for, given only by the comparison's Refresh, which keeps what's shown
+  // until each new answer arrives (src/lib/nearby.ts).
+  const ask = useCallback((list: Row[], refresh = false, before: number | null = null) => {
     const now = new Date()
     const since = askSince(now, askSeconds(now, refresh))
     const mine = ++round.current
     setAskedAt(now.getTime())
-    setRows(list.map((r) => ({ ...r, status: 'loading', fig: undefined, strip: undefined })))
+    setRows(startAsking(list, before !== null, before ?? 0, now))
     setChecked(null)
     let left = list.length
-    const settle = (id: string, patch: Partial<Row>) => {
+    const settle = (id: string, got: Pick<Row, 'fig' | 'strip'> | null) => {
       if (round.current !== mine) return
-      setRows((rs) => rs?.map((r) => (r.gauge.id === id ? { ...r, ...patch } : r)) ?? rs)
+      setRows((rs) => rs?.map((r) => (r.gauge.id === id ? answered(r, got) : r)) ?? rs)
       if (--left === 0) setChecked(Date.now())
     }
     for (const r of list) {
       readings(r.gauge, since)
-        .then((raw) => settle(r.gauge.id, { status: 'done', fig: figures(raw, now), strip: stripData(raw, now) }))
-        .catch(() => settle(r.gauge.id, { status: 'failed' }))
+        .then((raw) => settle(r.gauge.id, { fig: figures(raw, now), strip: stripData(raw, now) }))
+        .catch(() => settle(r.gauge.id, null))
     }
   }, [])
 
@@ -101,7 +103,8 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
         }
       }))
     : []
-  const allFailed = allIn && shown.length > 0 && shown.every((r) => r.status === 'failed')
+  const asking = shown.some((r) => r.asking)
+  const allFailed = allIn && !asking && shown.length > 0 && shown.every((r) => r.status === 'failed')
   // The nearest gauge more than 20 miles away (fresh look 4.3, John, November 17th 2026).
   const farOff = allIn && shown.length > 0 && Math.round(shown[0].miles) > 20
   const credit = (() => {
@@ -160,6 +163,13 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
   }
   const edge = (r: Row) => (r.status === 'done' && r.fig ? (state(r.fig.today, r.fig.average) ? `rf-${state(r.fig.today, r.fig.average)}` : '') : '')
 
+  /** Both Refresh buttons ask for both places again; the comparison's keeps what's shown meanwhile. */
+  const refresh = (keep: boolean) => {
+    if (!rows) return
+    ask(rows, true, keep ? askedAt : null)
+    setRefreshes((k) => ({ n: k.n + 1, keep }))
+  }
+
   return (
     <>
       <div className="card strip place-strip">
@@ -172,7 +182,7 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
             ? "Couldn't reach the Environment Agency. Press Refresh to try again."
             : checked && newest ? `Readings to ${clock(newest)}. Checked at ${clock(checked)}.` : 'Getting the latest readings…'}
         </p>
-        <button className="btn btn-secondary" type="button" disabled={!allIn} onClick={() => { if (rows) { ask(rows, true); setRefreshes((k) => k + 1) } }} data-noprint>Refresh</button>
+        <button className="btn btn-secondary" type="button" disabled={!allIn || asking} onClick={() => refresh(false)} data-noprint>Refresh</button>
       </div>
       {farOff && <p className="muted far-note">The nearest gauges are some way off, so may not reflect the rain here.</p>}
       {lines.length > 0 && <div className="card roundup">{lines.map((l) => <p key={l}>{l}</p>)}</div>}
@@ -209,7 +219,7 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
         )}
         <p className="data-credit">{credit}</p>
       </section>
-      <Compare code={code} place={place} first={rows ? cmpRows(shown) : null} firstNewest={newest} checked={checked} refreshes={refreshes} initial={compareWith} credit={credit} />
+      <Compare code={code} place={place} first={rows ? cmpRows(shown) : null} firstNewest={newest} firstAsking={asking} firstKept={shown.some((r) => r.kept)} checked={checked} refreshes={refreshes} onRefresh={() => refresh(true)} initial={compareWith} credit={credit} />
       <AboutFigures />
     </>
   )
