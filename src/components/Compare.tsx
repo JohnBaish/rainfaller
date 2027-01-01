@@ -6,6 +6,7 @@ import { answered, ASKED, cmpRows, newestOf, pickShown, startAsking, type Row } 
 import { nearest, outwardCode } from '../lib/place.ts'
 import { askSeconds, askSince, figures } from '../lib/rain.ts'
 import { compareImage, deliver } from '../lib/shareImage.ts'
+import { RefreshIcon } from './RefreshIcon.tsx'
 import { ShareButton } from './ShareButton.tsx'
 
 // "Compare with another place" (John, November 17th 2026): the rain so far today at the eight gauges nearest a second
@@ -170,10 +171,7 @@ export function Compare({ code, place, first, firstNewest, firstAsking, firstKep
           {(ready || asking) && <p className="note" aria-live="polite">{asking || !bothChecked ? <>Getting the latest readings…{asking && <span aria-hidden="true"> {all.filter((r) => !r.asking).length} of {all.length} gauges so far.</span>}</> : newest ? `Readings to ${clock(newest)}. Checked at ${clock(bothChecked)}.` : "Couldn't reach the Environment Agency. Press Refresh to try again."}</p>}
           <div className="share-row cmp-buttons" data-noprint>
             <button type="button" className={`share-btn${asking ? ' refreshing' : ''}`} onClick={onRefresh} disabled={!ready || asking}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M20 11a8 8 0 1 0-2.3 6.3" />
-                <path d="M20 4v7h-7" />
-              </svg>
+              <RefreshIcon />
               {asking ? 'Refreshing…' : 'Refresh'}
             </button>
             <ShareButton what="chart" make={share} disabled={!ready || asking} />

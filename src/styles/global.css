@@ -359,7 +359,14 @@ details summary { cursor: pointer; font-weight: 600; margin-bottom: var(--space-
 }
 .cmp-row > * { transition: opacity .25s; }
 .cmp-row.asking > :not(.nm) { opacity: .35; }
-.share-btn.refreshing:disabled { opacity: 1; border-color: var(--color-accent); }
+.rf-progress ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 12px; font-size: 13px; }
+.rf-progress li { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-neutral-700); }
+.rf-progress li.got { color: var(--color-text); }
+.rf-progress li.got > span:first-child { color: var(--color-accent-700); font-weight: 700; }
+.rf-progress li > span:first-child { display: inline-block; width: 12px; text-align: center; }
+.rf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fresh .btn.refreshing { display: inline-flex; align-items: center; gap: 8px; }
+.btn.refreshing:disabled, .share-btn.refreshing:disabled { opacity: 1; border-color: var(--color-accent); }
 .refreshing svg { animation: cmp-spin 1s linear infinite; }
 @keyframes cmp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .refreshing svg { animation: none; } .cmp-row > * { transition: none; } }

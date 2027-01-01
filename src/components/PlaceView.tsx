@@ -8,6 +8,8 @@ import { state, summary } from '../lib/summary.ts'
 import { numberWord as n } from '../lib/words.ts'
 import { answered, cmpRows, LATE, newestOf, pickShown, SHOWN, ASKED, startAsking, type Row } from '../lib/nearby.ts'
 import { Compare } from './Compare.tsx'
+import { Progress } from './Progress.tsx'
+import { RefreshIcon } from './RefreshIcon.tsx'
 import { ShareButton } from './ShareButton.tsx'
 import { deliver, stripImage } from '../lib/shareImage.ts'
 import { longDate, stripSentence } from '../lib/compare.ts'
@@ -104,6 +106,7 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
       }))
     : []
   const asking = shown.some((r) => r.asking)
+  const refreshing = refreshes.n > 0 && (!allIn || asking)
   const allFailed = allIn && !asking && shown.length > 0 && shown.every((r) => r.status === 'failed')
   // The nearest gauge more than 20 miles away (fresh look 4.3, John, November 17th 2026).
   const farOff = allIn && shown.length > 0 && Math.round(shown[0].miles) > 20
@@ -182,9 +185,10 @@ export function PlaceView({ code, compareWith, fromLink }: { code: string; compa
             ? "Couldn't reach the Environment Agency. Press Refresh to try again."
             : checked && newest ? `Readings to ${clock(newest)}. Checked at ${clock(checked)}.` : 'Getting the latest readings…'}
         </p>
-        <button className="btn btn-secondary" type="button" disabled={!allIn || asking} onClick={() => refresh(false)} data-noprint>Refresh</button>
+        <button className={`btn btn-secondary${refreshing ? ' refreshing' : ''}`} type="button" disabled={!allIn || asking} onClick={() => refresh(false)} data-noprint>{refreshing ? <><RefreshIcon /> Refreshing…</> : 'Refresh'}</button>
       </div>
       {farOff && <p className="muted far-note">The nearest gauges are some way off, so may not reflect the rain here.</p>}
+      {!allIn && shown.length > 0 && <Progress shown={shown} />}
       {lines.length > 0 && <div className="card roundup">{lines.map((l) => <p key={l}>{l}</p>)}</div>}
       <section className="source">
         <div className="section-head"><h3>Rain today</h3></div>
