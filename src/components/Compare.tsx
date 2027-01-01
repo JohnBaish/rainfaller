@@ -102,6 +102,7 @@ export function Compare({ code, place, first, firstNewest, firstAsking, firstKep
   const newest = Math.max(firstNewest, newestOf(secondShown))
   // This section's Refresh: the figures stay while the gauges are asked again.
   const asking = firstAsking || secondShown.some((r) => r.asking)
+  const all = [...(first ?? []), ...(second?.rows ?? [])]
   const kept = !asking && (firstKept || secondShown.some((r) => r.kept))
   const bothChecked = checked && data?.checked ? Math.max(checked, data.checked) : null
   const when = checked && newest ? `${longDate(newest)}, readings to ${clock(newest)}` : ''
@@ -149,7 +150,7 @@ export function Compare({ code, place, first, firstNewest, firstAsking, firstKep
                 {p.rows.map((r, i) => {
                   const v = r.today === null ? null : Number(oneDecimal(r.today))
                   return (
-                    <div className="cmp-row" key={`${r.name}-${i}`} title={`${r.name}: ${v === null ? 'no readings today' : `${oneDecimal(v)} mm so far today`}${r.hour === null ? '' : `, ${oneDecimal(r.hour)} mm in the last hour`}`}>
+                    <div className={`cmp-row${r.asking ? ' asking' : ''}`} key={`${r.name}-${i}`} title={`${r.name}: ${v === null ? 'no readings today' : `${oneDecimal(v)} mm so far today`}${r.hour === null ? '' : `, ${oneDecimal(r.hour)} mm in the last hour`}`}>
                       <span className="nm">{r.name}</span>
                       <span className="trk">{v !== null && v > 0 && <span className={`br br${pi}${r.late ? ' late' : ''}`} style={{ width: `${Math.max(0.6, (Math.min(v, max) / max) * 100)}%` }} />}</span>
                       <span className={`v${r.late || v === null ? ' muted' : ''}`}>{r.loading || (r.failed && r.asking) ? '…' : v === null ? (r.failed ? 'No readings' : '–') : `${oneDecimal(v)} mm`}</span>
@@ -166,14 +167,14 @@ export function Compare({ code, place, first, firstNewest, firstAsking, firstKep
             </div>
           </figure>
           {ready && (a!.rows.some((r) => r.late) || second!.rows.some((r) => r.late)) ? <p className="note">A grey bar is a gauge running late: its total is to its latest reading.</p> : null}
-          {(ready || asking) && <p className="note" aria-live="polite">{asking || !bothChecked ? 'Getting the latest readings…' : newest ? `Readings to ${clock(newest)}. Checked at ${clock(bothChecked)}.` : "Couldn't reach the Environment Agency. Press Refresh to try again."}</p>}
+          {(ready || asking) && <p className="note" aria-live="polite">{asking || !bothChecked ? <>Getting the latest readings…{asking && <span aria-hidden="true"> {all.filter((r) => !r.asking).length} of {all.length} gauges so far.</span>}</> : newest ? `Readings to ${clock(newest)}. Checked at ${clock(bothChecked)}.` : "Couldn't reach the Environment Agency. Press Refresh to try again."}</p>}
           <div className="share-row cmp-buttons" data-noprint>
-            <button type="button" className="share-btn" onClick={onRefresh} disabled={!ready || asking}>
+            <button type="button" className={`share-btn${asking ? ' refreshing' : ''}`} onClick={onRefresh} disabled={!ready || asking}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M20 11a8 8 0 1 0-2.3 6.3" />
                 <path d="M20 4v7h-7" />
               </svg>
-              Refresh
+              {asking ? 'Refreshing…' : 'Refresh'}
             </button>
             <ShareButton what="chart" make={share} disabled={!ready || asking} />
           </div>
