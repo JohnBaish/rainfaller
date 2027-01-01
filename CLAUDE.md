@@ -50,6 +50,17 @@ Rainfaller-specific points:
 
 ## Log
 
+### January 1st 2027: showing that a refresh is under way; live (merged to `main`, at John's word; Claude Code)
+
+**John** wasn't sure it was clear that Refresh was working, then asked for a total and a tiny list at the top too. **What:** in
+the comparison, the button says "Refreshing…" with a turning arrow (`RefreshIcon.tsx`; still if the device asks for less
+motion), each gauge's figures are dimmed until it's dealt with, and the line above counts ("Getting the latest readings… 7 of 16
+gauges so far."). At the top, the same button, and `Progress.tsx`: "3 of 8 gauges so far" with the gauges' names, ticked or
+crossed as they're dealt with, where the summary goes until it's ready (on opening too, but not for the comparison's
+Refresh, so the page doesn't jump). In a bad spell the count can sit near 0 for 20 seconds, then finish at once: requests
+reach the time limit together. **Verified:** checks 32, lint, build; the built page at 1200px, 390px and 844×390 with touch,
+real answers (some replayed at a steady pace): no errors, no sideways scroll. Not checked by Claude: a real phone.
+
 ### January 1st 2027: Refresh in the comparison (straight to `main`, at John's word; Claude Code)
 
 **John** asked for a Refresh for the comparison (his phone showed "No readings" for five of BS1's eight gauges). **What:** a

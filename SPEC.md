@@ -160,6 +160,9 @@ not be.
 - The comparison has its own **Refresh** (John, January 1st 2027). It asks both places
   again and keeps what's shown until each new answer arrives, so a gauge that can't be
   reached keeps its earlier readings from that day.
+- While readings are being fetched, the page says so (John, January 1st 2027): both buttons
+  say "Refreshing…", and "3 of 8 gauges so far" with a tiny list of the gauges stands where
+  the summary goes. In the comparison, figures are dimmed until each gauge is dealt with.
 
 ## 6. Where the figures come from
 
